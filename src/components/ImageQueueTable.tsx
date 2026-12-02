@@ -106,6 +106,34 @@ export const ImageQueueTable: React.FC<ImageQueueTableProps> = ({
     e.preventDefault();
     setIsDragging(false);
 
+    // Attempt to read file:// URIs (supported on some Linux/Nautilus drag-and-drop targets)
+    const uriText =
+      e.dataTransfer.getData('text/uri-list') ||
+      e.dataTransfer.getData('text/plain') ||
+      '';
+    const uriDirsByName = new Map<string, string[]>();
+    if (uriText.includes('file://')) {
+      const lines = uriText
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l.startsWith('file://'));
+      for (const uri of lines) {
+        try {
+          const decoded = decodeURIComponent(uri.replace(/^file:\/\//, ''));
+          const lastSlash = decoded.lastIndexOf('/');
+          if (lastSlash > 0) {
+            const dir = decoded.slice(0, lastSlash);
+            const name = decoded.slice(lastSlash + 1);
+            const existing = uriDirsByName.get(name) || [];
+            existing.push(dir);
+            uriDirsByName.set(name, existing);
+          }
+        } catch {
+          // ignore malformed URI
+        }
+      }
+    }
+
     const itemsList = e.dataTransfer.items;
     if (itemsList && itemsList.length > 0) {
       const entries = Array.from(itemsList)
@@ -122,7 +150,18 @@ export const ImageQueueTable: React.FC<ImageQueueTableProps> = ({
     }
 
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      onDropFiles(e.dataTransfer.files);
+      const files = Array.from(e.dataTransfer.files);
+      for (const file of files) {
+        const matches = uriDirsByName.get(file.name);
+        if (matches && matches.length > 0) {
+          const dirPath = matches.shift()!;
+          Object.defineProperty(file, '_droppedDirPath', {
+            value: dirPath,
+            configurable: true,
+          });
+        }
+      }
+      onDropFiles(files);
     }
   };
 
@@ -174,7 +213,7 @@ export const ImageQueueTable: React.FC<ImageQueueTableProps> = ({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`flex-1 min-h-[260px] flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden transition-colors relative ${
+      className={`flex-1 min-h-[220px] flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden transition-colors relative ${
         isDragging ? 'ring-2 ring-blue-500 border-blue-500 bg-blue-50/40 dark:bg-blue-950/20' : ''
       }`}
     >
@@ -236,7 +275,7 @@ export const ImageQueueTable: React.FC<ImageQueueTableProps> = ({
                 <th className="px-3 py-2.5 whitespace-nowrap text-right">Image size</th>
                 <th className="px-3 py-2.5 whitespace-nowrap text-right">Resolution</th>
                 <th className="px-3 py-2.5 whitespace-nowrap text-right">File size</th>
-                <th className="px-3 py-2.5 whitespace-nowrap">Source</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">Location</th>
                 <th className="px-3 py-2.5 whitespace-nowrap text-right">Output</th>
               </tr>
             </thead>
@@ -288,7 +327,10 @@ export const ImageQueueTable: React.FC<ImageQueueTableProps> = ({
                       <td className="px-3 py-2 font-mono tabular-nums text-right text-slate-700 dark:text-slate-300 whitespace-nowrap">
                         {formatFileSize(item.sizeBytes)}
                       </td>
-                      <td className="px-3 py-2 text-slate-500 dark:text-slate-400 max-w-[160px] truncate">
+                      <td
+                        title={item.sourcePath}
+                        className="px-3 py-2 text-slate-500 dark:text-slate-400 max-w-[240px] truncate font-mono"
+                      >
                         {item.sourcePath}
                       </td>
                       <td

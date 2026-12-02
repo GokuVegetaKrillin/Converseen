@@ -323,8 +323,16 @@ async function startServer() {
     app.use(vite.middlewares);
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Converseen Web running on http://localhost:${PORT} (listening on 0.0.0.0:${PORT})`);
+  const httpServer = app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Converseen Web running on http://localhost:${PORT}/`);
+  });
+
+  app.post('/api/shutdown', (_req, res) => {
+    res.json({ ok: true });
+    setTimeout(() => {
+      httpServer.close(() => process.exit(0));
+      setTimeout(() => process.exit(0), 500);
+    }, 150);
   });
 }
 

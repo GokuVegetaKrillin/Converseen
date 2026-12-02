@@ -13,6 +13,7 @@ import {
   Play,
   ChevronDown,
   AlertTriangle,
+  LogOut,
 } from 'lucide-react';
 import {
   DEFAULT_QUALITY_SETTINGS,
@@ -63,35 +64,92 @@ interface PersistedSettings {
   backgroundColor: string;
   replaceTransparency: boolean;
   sameAsImageDir: boolean;
+  showPreview: boolean;
+  scaleEnabled: boolean;
+  scaleWidth: number;
+  scaleHeight: number;
+  scaleUnit: '%' | 'px';
+  linkAspect: boolean;
+  maintainAspectRatio: boolean;
+  resolutionEnabled: boolean;
+  densityX: number;
+  densityY: number;
+  rotation: RotationAngle;
+  flip: FlipOrientation;
+  renameEnabled: boolean;
+  renameMode: RenameMode;
+  renamePattern: string;
+  progressiveStart: number;
 }
+
+const DEFAULT_PERSISTED_SETTINGS: PersistedSettings = {
+  theme: 'system',
+  overwriteMode: 'ask',
+  outputFormat: 'keep',
+  quality: DEFAULT_QUALITY_SETTINGS,
+  backgroundColor: '#ffffff',
+  replaceTransparency: false,
+  sameAsImageDir: false,
+  showPreview: true,
+  scaleEnabled: false,
+  scaleWidth: 100,
+  scaleHeight: 100,
+  scaleUnit: '%',
+  linkAspect: true,
+  maintainAspectRatio: true,
+  resolutionEnabled: false,
+  densityX: 150,
+  densityY: 150,
+  rotation: 0,
+  flip: 'none',
+  renameEnabled: false,
+  renameMode: 'prefix_suffix',
+  renamePattern: '#_copy',
+  progressiveStart: 1,
+};
 
 function loadPersistedSettings(): PersistedSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw);
+      const p = JSON.parse(raw);
       return {
-        theme: parsed.theme || 'system',
-        overwriteMode: parsed.overwriteMode || 'ask',
-        outputFormat: parsed.outputFormat || 'keep',
-        quality: { ...DEFAULT_QUALITY_SETTINGS, ...(parsed.quality || {}) },
-        backgroundColor: parsed.backgroundColor || '#ffffff',
-        replaceTransparency: Boolean(parsed.replaceTransparency),
-        sameAsImageDir: Boolean(parsed.sameAsImageDir),
+        theme: p.theme === 'light' || p.theme === 'dark' || p.theme === 'system' ? p.theme : 'system',
+        overwriteMode:
+          p.overwriteMode === 'ask' || p.overwriteMode === 'skip' || p.overwriteMode === 'overwrite'
+            ? p.overwriteMode
+            : 'ask',
+        outputFormat: typeof p.outputFormat === 'string' ? p.outputFormat : 'keep',
+        quality: { ...DEFAULT_QUALITY_SETTINGS, ...(p.quality || {}) },
+        backgroundColor: typeof p.backgroundColor === 'string' ? p.backgroundColor : '#ffffff',
+        replaceTransparency: Boolean(p.replaceTransparency),
+        sameAsImageDir: Boolean(p.sameAsImageDir),
+        showPreview: p.showPreview !== undefined ? Boolean(p.showPreview) : true,
+        scaleEnabled: Boolean(p.scaleEnabled),
+        scaleWidth: typeof p.scaleWidth === 'number' && Number.isFinite(p.scaleWidth) ? p.scaleWidth : 100,
+        scaleHeight: typeof p.scaleHeight === 'number' && Number.isFinite(p.scaleHeight) ? p.scaleHeight : 100,
+        scaleUnit: p.scaleUnit === 'px' ? 'px' : '%',
+        linkAspect: p.linkAspect !== undefined ? Boolean(p.linkAspect) : true,
+        maintainAspectRatio:
+          p.maintainAspectRatio !== undefined ? Boolean(p.maintainAspectRatio) : true,
+        resolutionEnabled: Boolean(p.resolutionEnabled),
+        densityX: typeof p.densityX === 'number' && Number.isFinite(p.densityX) ? p.densityX : 150,
+        densityY: typeof p.densityY === 'number' && Number.isFinite(p.densityY) ? p.densityY : 150,
+        rotation: p.rotation === 90 || p.rotation === -90 || p.rotation === 180 ? p.rotation : 0,
+        flip: p.flip === 'horizontal' || p.flip === 'vertical' ? p.flip : 'none',
+        renameEnabled: Boolean(p.renameEnabled),
+        renameMode: p.renameMode === 'progressive' ? 'progressive' : 'prefix_suffix',
+        renamePattern: typeof p.renamePattern === 'string' ? p.renamePattern : '#_copy',
+        progressiveStart:
+          typeof p.progressiveStart === 'number' && Number.isFinite(p.progressiveStart)
+            ? p.progressiveStart
+            : 1,
       };
     }
   } catch {
     // ignore corrupted localStorage
   }
-  return {
-    theme: 'system',
-    overwriteMode: 'ask',
-    outputFormat: 'keep',
-    quality: DEFAULT_QUALITY_SETTINGS,
-    backgroundColor: '#ffffff',
-    replaceTransparency: false,
-    sameAsImageDir: false,
-  };
+  return DEFAULT_PERSISTED_SETTINGS;
 }
 
 export function App() {
@@ -109,28 +167,28 @@ export function App() {
   const [notice, setNotice] = useState<string | null>(null);
 
   // Left Actions Panel state
-  const [showPreview, setShowPreview] = useState(true);
-  const [scaleEnabled, setScaleEnabled] = useState(false);
-  const [scaleWidth, setScaleWidth] = useState(100);
-  const [scaleHeight, setScaleHeight] = useState(100);
-  const [scaleUnit, setScaleUnit] = useState<'%' | 'px'>('%');
-  const [linkAspect, setLinkAspect] = useState(true);
-  const [maintainAspectRatio, setMaintainAspectRatio] = useState(true);
-  const [resolutionEnabled, setResolutionEnabled] = useState(false);
-  const [densityX, setDensityX] = useState(150);
-  const [densityY, setDensityY] = useState(150);
-  const [rotation, setRotation] = useState<RotationAngle>(0);
-  const [flip, setFlip] = useState<FlipOrientation>('none');
+  const [showPreview, setShowPreview] = useState(initial.showPreview);
+  const [scaleEnabled, setScaleEnabled] = useState(initial.scaleEnabled);
+  const [scaleWidth, setScaleWidth] = useState(initial.scaleWidth);
+  const [scaleHeight, setScaleHeight] = useState(initial.scaleHeight);
+  const [scaleUnit, setScaleUnit] = useState<'%' | 'px'>(initial.scaleUnit);
+  const [linkAspect, setLinkAspect] = useState(initial.linkAspect);
+  const [maintainAspectRatio, setMaintainAspectRatio] = useState(initial.maintainAspectRatio);
+  const [resolutionEnabled, setResolutionEnabled] = useState(initial.resolutionEnabled);
+  const [densityX, setDensityX] = useState(initial.densityX);
+  const [densityY, setDensityY] = useState(initial.densityY);
+  const [rotation, setRotation] = useState<RotationAngle>(initial.rotation);
+  const [flip, setFlip] = useState<FlipOrientation>(initial.flip);
 
   // Output & Format state
   const [outputFormat, setOutputFormat] = useState<OutputFormat>(initial.outputFormat);
   const [qualitySettings, setQualitySettings] = useState<ImageQualitySettings>(initial.quality);
   const [replaceTransparency, setReplaceTransparency] = useState(initial.replaceTransparency);
   const [backgroundColor, setBackgroundColor] = useState(initial.backgroundColor);
-  const [renameEnabled, setRenameEnabled] = useState(false);
-  const [renameMode, setRenameMode] = useState<RenameMode>('prefix_suffix');
-  const [renamePattern, setRenamePattern] = useState('#_copy');
-  const [progressiveStart, setProgressiveStart] = useState(1);
+  const [renameEnabled, setRenameEnabled] = useState(initial.renameEnabled);
+  const [renameMode, setRenameMode] = useState<RenameMode>(initial.renameMode);
+  const [renamePattern, setRenamePattern] = useState(initial.renamePattern);
+  const [progressiveStart, setProgressiveStart] = useState(initial.progressiveStart);
 
   // Optional local folder handle (File System Access API)
   const [dirHandle, setDirHandle] = useState<DirectoryHandleLike | null>(null);
@@ -142,6 +200,8 @@ export function App() {
   const [showMultipageModal, setShowMultipageModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showAboutModal, setShowAboutModal] = useState(false);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const [exited, setExited] = useState(false);
   const [pendingFolderFiles, setPendingFolderFiles] = useState<File[] | null>(null);
 
   // Conversion execution state
@@ -178,7 +238,7 @@ export function App() {
     return () => mq.removeEventListener('change', apply);
   }, [theme]);
 
-  // Persist settings
+  // Persist all user settings across sessions
   useEffect(() => {
     try {
       const payload: PersistedSettings = {
@@ -189,12 +249,52 @@ export function App() {
         backgroundColor,
         replaceTransparency,
         sameAsImageDir,
+        showPreview,
+        scaleEnabled,
+        scaleWidth,
+        scaleHeight,
+        scaleUnit,
+        linkAspect,
+        maintainAspectRatio,
+        resolutionEnabled,
+        densityX,
+        densityY,
+        rotation,
+        flip,
+        renameEnabled,
+        renameMode,
+        renamePattern,
+        progressiveStart,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // ignore
     }
-  }, [theme, overwriteMode, outputFormat, qualitySettings, backgroundColor, replaceTransparency, sameAsImageDir]);
+  }, [
+    theme,
+    overwriteMode,
+    outputFormat,
+    qualitySettings,
+    backgroundColor,
+    replaceTransparency,
+    sameAsImageDir,
+    showPreview,
+    scaleEnabled,
+    scaleWidth,
+    scaleHeight,
+    scaleUnit,
+    linkAspect,
+    maintainAspectRatio,
+    resolutionEnabled,
+    densityX,
+    densityY,
+    rotation,
+    flip,
+    renameEnabled,
+    renameMode,
+    renamePattern,
+    progressiveStart,
+  ]);
 
   // Close top menus on outside click
   useEffect(() => {
@@ -245,12 +345,23 @@ export function App() {
             batch.map(async (file) => {
               const info = await inspectImageFile(file);
               const { baseName, ext } = splitFileName(file.name);
-              const relPath = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
-              const sourcePath =
-                sourceLabelOverride ||
-                (relPath && relPath.includes('/')
-                  ? relPath.slice(0, relPath.lastIndexOf('/'))
-                  : 'Uploaded');
+              const extendedFile = file as File & {
+                webkitRelativePath?: string;
+                _droppedDirPath?: string;
+                path?: string;
+              };
+              const relPath = extendedFile.webkitRelativePath;
+              const nativePath = extendedFile.path?.replace(/\\/g, '/');
+              let sourcePath = 'Uploaded';
+              if (sourceLabelOverride) {
+                sourcePath = sourceLabelOverride;
+              } else if (extendedFile._droppedDirPath) {
+                sourcePath = extendedFile._droppedDirPath;
+              } else if (relPath && relPath.includes('/')) {
+                sourcePath = relPath.slice(0, relPath.lastIndexOf('/'));
+              } else if (nativePath && nativePath.includes('/')) {
+                sourcePath = nativePath.slice(0, nativePath.lastIndexOf('/'));
+              }
 
               const newItem: ClientImageItem = {
                 id: `${file.name}-${file.size}-${generateId()}`,
@@ -655,13 +766,46 @@ export function App() {
     const converted = items.filter((i) => i.status === 'converted' && i.convertedBlob);
     if (converted.length === 0) return;
 
+    // Strip any shared absolute OS directory prefix so ZIP archives contain clean relative subfolders
+    const absPaths = converted
+      .map((i) => i.sourcePath)
+      .filter((p) => p && p !== 'Uploaded' && p.startsWith('/'));
+
+    let commonAbsPrefixSegments = 0;
+    if (absPaths.length > 0) {
+      const splitPaths = absPaths.map((p) => p.split('/').filter(Boolean));
+      const uniquePaths = new Set(splitPaths.map((s) => s.join('/')));
+      if (uniquePaths.size === 1) {
+        // Keep the immediate parent folder name when all items share one absolute directory
+        commonAbsPrefixSegments = Math.max(0, splitPaths[0].length - 1);
+      } else {
+        const minLen = Math.min(...splitPaths.map((s) => s.length));
+        while (commonAbsPrefixSegments < minLen) {
+          const seg = splitPaths[0][commonAbsPrefixSegments];
+          if (splitPaths.every((s) => s[commonAbsPrefixSegments] === seg)) {
+            commonAbsPrefixSegments++;
+          } else {
+            break;
+          }
+        }
+      }
+    }
+
     const zip = new JSZip();
     for (const item of converted) {
       if (item.convertedBlob && item.convertedFilename) {
-        const entryPath =
-          sameAsImageDir && item.sourcePath && item.sourcePath !== 'Uploaded'
-            ? `${item.sourcePath}/${item.convertedFilename}`
-            : item.convertedFilename;
+        let relativeDir = '';
+        if (sameAsImageDir && item.sourcePath && item.sourcePath !== 'Uploaded') {
+          if (item.sourcePath.startsWith('/')) {
+            const segments = item.sourcePath.split('/').filter(Boolean);
+            relativeDir = segments.slice(commonAbsPrefixSegments).join('/');
+          } else {
+            relativeDir = item.sourcePath.replace(/^\/+|\/+$/g, '');
+          }
+        }
+        const entryPath = relativeDir
+          ? `${relativeDir}/${item.convertedFilename}`
+          : item.convertedFilename;
         zip.file(entryPath, item.convertedBlob);
       }
     }
@@ -674,13 +818,37 @@ export function App() {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
 
+  const handleExitApp = async () => {
+    setShowExitConfirm(false);
+    try {
+      await fetch('/api/shutdown', { method: 'POST' });
+    } catch {
+      // Server may terminate connection immediately
+    }
+    setExited(true);
+    window.close();
+  };
+
   const convertedItems = useMemo(
     () => items.filter((i) => i.status === 'converted'),
     [items]
   );
 
+  if (exited) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-6">
+        <div className="max-w-md w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 text-center space-y-3 shadow-sm">
+          <h1 className="text-lg font-bold tracking-tight">Converseen stopped</h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            The background Converseen server has been shut down. You can safely close this browser tab.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       {/* Hidden File Inputs */}
       <input
         ref={fileInputRef}
@@ -784,6 +952,18 @@ export function App() {
                 >
                   Settings…
                 </button>
+                <hr className="my-1 border-slate-200 dark:border-slate-800" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setShowExitConfirm(true);
+                  }}
+                  className="w-full text-left px-3.5 py-2 text-red-600 dark:text-red-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Exit
+                </button>
               </div>
             )}
           </div>
@@ -886,7 +1066,7 @@ export function App() {
       </header>
 
       {/* Workspace Body */}
-      <div className="flex-1 flex flex-col lg:flex-row min-h-0">
+      <div className="flex-1 flex flex-col lg:flex-row min-h-0 lg:overflow-hidden">
         {/* Left Dock: Actions Panel */}
         <ActionsPanel
           selectedItem={selectedItem}
@@ -920,9 +1100,9 @@ export function App() {
         />
 
         {/* Main Right Viewport */}
-        <main className="flex-1 min-w-0 flex flex-col p-4 gap-4 overflow-y-auto">
+        <main className="flex-1 min-w-0 min-h-0 flex flex-col p-4 gap-3 lg:overflow-y-auto">
           {/* Workspace Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2">
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
@@ -1065,33 +1245,35 @@ export function App() {
           />
 
           {/* Bottom Control Deck */}
-          <OutputControls
-            outputFormat={outputFormat}
-            onOutputFormatChange={setOutputFormat}
-            onOpenImageSettings={() => setShowQualityModal(true)}
-            replaceTransparency={replaceTransparency}
-            onReplaceTransparencyChange={setReplaceTransparency}
-            backgroundColor={backgroundColor}
-            onBackgroundColorChange={setBackgroundColor}
-            outputDirectoryLabel={
-              dirHandle ? `Folder: ${dirHandle.name}` : 'Browser Download / ZIP Archive'
-            }
-            sameAsImageDir={sameAsImageDir}
-            onSameAsImageDirChange={setSameAsImageDir}
-            onPickOutputDirectory={handlePickOutputDirectory}
-            onClearOutputDirectory={() => setDirHandle(null)}
-            renameEnabled={renameEnabled}
-            onRenameEnabledChange={setRenameEnabled}
-            renameMode={renameMode}
-            onRenameModeChange={setRenameMode}
-            renamePattern={renamePattern}
-            onRenamePatternChange={setRenamePattern}
-            progressiveStart={progressiveStart}
-            onProgressiveStartChange={setProgressiveStart}
-            overwriteMode={overwriteMode}
-            onOverwriteModeChange={setOverwriteMode}
-            sampleItem={selectedItem || items[0] || null}
-          />
+          <div className="shrink-0">
+            <OutputControls
+              outputFormat={outputFormat}
+              onOutputFormatChange={setOutputFormat}
+              onOpenImageSettings={() => setShowQualityModal(true)}
+              replaceTransparency={replaceTransparency}
+              onReplaceTransparencyChange={setReplaceTransparency}
+              backgroundColor={backgroundColor}
+              onBackgroundColorChange={setBackgroundColor}
+              outputDirectoryLabel={
+                dirHandle ? `Folder: ${dirHandle.name}` : 'Browser Download / ZIP Archive'
+              }
+              sameAsImageDir={sameAsImageDir}
+              onSameAsImageDirChange={setSameAsImageDir}
+              onPickOutputDirectory={handlePickOutputDirectory}
+              onClearOutputDirectory={() => setDirHandle(null)}
+              renameEnabled={renameEnabled}
+              onRenameEnabledChange={setRenameEnabled}
+              renameMode={renameMode}
+              onRenameModeChange={setRenameMode}
+              renamePattern={renamePattern}
+              onRenamePatternChange={setRenamePattern}
+              progressiveStart={progressiveStart}
+              onProgressiveStartChange={setProgressiveStart}
+              overwriteMode={overwriteMode}
+              onOverwriteModeChange={setOverwriteMode}
+              sampleItem={selectedItem || items[0] || null}
+            />
+          </div>
         </main>
       </div>
 
@@ -1196,6 +1378,35 @@ export function App() {
           conflictingFilename={overwriteConflict.filename}
           onResolve={(action, newName) => overwriteConflict.resolve({ action, newName })}
         />
+      )}
+
+      {showExitConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="w-full max-w-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl p-5 space-y-4">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              Exit Converseen?
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              This will stop the local Converseen server and close this application window.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowExitConfirm(false)}
+                className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleExitApp}
+                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-600 text-white hover:bg-red-700"
+              >
+                Exit Application
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

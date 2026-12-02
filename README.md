@@ -29,7 +29,14 @@ sudo apt install -y nodejs
 npm install
 ```
 
-3. **Run in development mode** (or **build and run for production**):
+3. **Quick Launch (Builds automatically if needed, starts server, opens browser)**:
+
+```bash
+chmod +x run-converseen.sh
+./run-converseen.sh
+```
+
+4. **Or build and run manually**:
 
 ```bash
 # Development mode (hot Vite + Express server)
@@ -40,6 +47,6 @@ npm run build
 npm start
 ```
 
-4. **Open in your browser**:
+5. **Open in your browser**:
 
-Navigate to `http://localhost:3000`. Using Chromium, Google Chrome, or Brave on Zorin OS also enables the **Choose directory** destination picker via the browser File System Access API.
+Navigate to `http://localhost:3000/`. Using Chromium, Google Chrome, or Brave on Zorin OS also enables the **Choose directory** destination picker via the browser File System Access API. To stop the server from the UI, select **File > Exit**.
