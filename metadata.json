@@ -1,0 +1,5 @@
+{
+  "name": "Converseen",
+  "description": "Batch image converter, resizer, and PDF/ICO page extractor powered by Node.js and Sharp.",
+  "requestFramePermissions": []
+}

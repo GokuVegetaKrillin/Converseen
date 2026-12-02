@@ -1,62 +1,45 @@
-# Converseen
+# Converseen (Web Edition)
 
-![alt text](https://converseen.fasterland.net/images/converseen_013_github.png "Converseen on Kde")
+Converseen is a batch image converter, resizer, rotator, and PDF/ICO page extractor adapted for the Node.js & React web runtime.
 
-**Converseen** is a free **cross-platform batch image processor** for **Windows**, **Linux**, **macOS**, **FreeBSD**, and other operating systems. It allows you to **convert**, **resize**, **rotate**, and **flip** an infinite number of images with a single mouse click. Moreover, **Converseen** can convert an entire **PDF** document into a set of images with your preferred characteristics. You can choose from over **100+ formats**, set the size, resolution, and the filename.
+## Ported Features
 
-Thanks to **ImageMagick**, the powerful image manipulation library, **Converseen** can handle more than **100 image formats**, including **DPX, EXR, GIF, JPEG, JPEG-2000, PNG, SVG, TIFF, WebP, HEIC/HEIF**, and many others. **Converseen** is designed to be user-friendly, fast, practical, and best of all, it’s available for **free**!
+- **Batch Image Queue**: Drag-and-drop files or folders, filter queue, check/uncheck/invert selection, and inspect image dimensions, file size, format, and DPI.
+- **Image Conversion & Resizing**: Convert between PNG, JPEG, WebP, AVIF, TIFF, GIF, BMP, and ICO using **Sharp (libvips)** on the Express backend with configurable resampling filters, quality levels, lossless WebP, metadata stripping, DPI density, and background color replacement. When **Don't change the format** is selected, the original file extension spelling and case (for example, `.JPEG`) are preserved.
+- **Transformations**: Rotate (+90°, -90°, 180°), flip (horizontally, vertically), and scale by percentage or pixels with aspect-ratio lock and `0`-priority auto-sizing.
+- **Multipage Import**: Extract individual pages from PDF files (via **PDF.js**) and icon frames from Windows `.ico` files into the conversion queue.
+- **Batch Export & Renaming**: Prefix/suffix (`#_copy`) and progressive numbering renaming, overwrite conflict handling, destination directory picker or **Image's directory** path preservation, individual file downloads, and `.zip` batch archive download.
 
-## What you can do with *Converseen*?
+## Building and Running on Zorin OS
 
-With **Converseen** you can:
-* Carry out a single or a multiple conversion.
-* Resize one or multiple images.
-* Compress images for your web pages.
-* Rotate and flip images.
-* Rename a set of images using a progressive number or a prefix/suffix.
-* Selecting a resampling filter to resize images.
-* Convert an entire PDF to a bunch of images
+Zorin OS is based on Ubuntu LTS, so you can build and run the application using Node.js 20+ (or Node.js 22):
 
-## Installing
+1. **Install Node.js and build prerequisites** (if not already installed):
 
-**Converseen** is available for free for several operating systems including **Windows 7/8/10/11**, all versions of **Linux** such as **Ubuntu, Mint, Fedora, Arch Linux, openSUSE** either through the **official repos** or through **AppImage**, **Snap** and **Flatpak** packages, **macOS 13+**, but also **FreeBSD**.
+```bash
+sudo apt update
+sudo apt install -y curl build-essential
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt install -y nodejs
+```
 
-* [Download for Windows](https://converseen.fasterland.net/download-for-windows/)
-* [Download for Linux](https://converseen.fasterland.net/download-for-linux/)
-* [Download for macOS](https://converseen.fasterland.net/download-for-macos/)
-* [Download for FreeBSD](https://converseen.fasterland.net/download-freebsd/)
+2. **Install application dependencies**:
 
-## Author
+```bash
+npm install
+```
 
-[Francesco Mondello](https://converseen.fasterland.net/).
-To contact me you can use [this page](https://converseen.fasterland.net/contact-me/).
+3. **Run in development mode** (or **build and run for production**):
 
+```bash
+# Development mode (hot Vite + Express server)
+npm run dev
 
-You can find more details about **Converseen** at [converseen.fasterland.net](https://converseen.fasterland.net/).
-If you enjoy this work, feel free to contribute to its development by making a **donation** on [**PayPal**, **Ko-Fi**, or using **Cryptocurrencies**](https://converseen.fasterland.net/donate/)!
+# Production build & start
+npm run build
+npm start
+```
 
-## Privacy Policy
+4. **Open in your browser**:
 
-This program will not transfer any information to other networked systems.
-
-## Code Signing
-
-For the **Windows** binaries for **Converseen**, this program uses free code signing provided by [SignPath.io](https://signpath.io/), certificate by the [SignPath Foundation](https://signpath.org/).
-
-## License
-
-    Converseen - The image batch converter and resizer
-    Copyright (C) 2009 - 2026  Francesco Mondello
-
-    This program is free software: you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation, either version 3 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License
-    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+Navigate to `http://localhost:3000`. Using Chromium, Google Chrome, or Brave on Zorin OS also enables the **Choose directory** destination picker via the browser File System Access API.
