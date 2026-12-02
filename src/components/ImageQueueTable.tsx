@@ -53,9 +53,74 @@ export const ImageQueueTable: React.FC<ImageQueueTableProps> = ({
     setIsDragging(false);
   };
 
-  const handleDrop = (e: React.DragEvent) => {
+  const readEntryFiles = async (
+    entry: FileSystemEntry,
+    parentPath = ''
+  ): Promise<File[]> => {
+    if (entry.isFile) {
+      return new Promise((resolve) => {
+        (entry as FileSystemFileEntry).file(
+          (file) => {
+            if (parentPath && !(file as File & { webkitRelativePath?: string }).webkitRelativePath) {
+              Object.defineProperty(file, 'webkitRelativePath', {
+                value: `${parentPath}/${file.name}`,
+                configurable: true,
+              });
+            }
+            resolve([file]);
+          },
+          () => resolve([])
+        );
+      });
+    }
+    if (entry.isDirectory) {
+      const dirReader = (entry as FileSystemDirectoryEntry).createReader();
+      const entries: FileSystemEntry[] = await new Promise((resolve) => {
+        const all: FileSystemEntry[] = [];
+        const readBatch = () => {
+          dirReader.readEntries(
+            (batch) => {
+              if (batch.length === 0) {
+                resolve(all);
+              } else {
+                all.push(...batch);
+                readBatch();
+              }
+            },
+            () => resolve(all)
+          );
+        };
+        readBatch();
+      });
+      const nested = await Promise.all(
+        entries.map((child) =>
+          readEntryFiles(child, parentPath ? `${parentPath}/${entry.name}` : entry.name)
+        )
+      );
+      return nested.flat();
+    }
+    return [];
+  };
+
+  const handleDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
+
+    const itemsList = e.dataTransfer.items;
+    if (itemsList && itemsList.length > 0) {
+      const entries = Array.from(itemsList)
+        .map((item) => item.webkitGetAsEntry?.())
+        .filter((entry): entry is FileSystemEntry => Boolean(entry));
+
+      if (entries.length > 0 && entries.some((entry) => entry.isDirectory)) {
+        const collected = (await Promise.all(entries.map((entry) => readEntryFiles(entry)))).flat();
+        if (collected.length > 0) {
+          onDropFiles(collected);
+          return;
+        }
+      }
+    }
+
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       onDropFiles(e.dataTransfer.files);
     }

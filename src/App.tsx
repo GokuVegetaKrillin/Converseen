@@ -28,6 +28,7 @@ import {
 import {
   SUPPORTED_INPUT_EXTENSIONS,
   computeOutputFilename,
+  generateId,
   inspectImageFile,
   splitFileName,
   type ClientImageItem,
@@ -234,53 +235,70 @@ export function App() {
       setNotice(null);
       setLoadingCount((c) => c + validFiles.length);
 
-      const inspected = await Promise.all(
-        validFiles.map(async (file) => {
-          const info = await inspectImageFile(file);
-          const { baseName, ext } = splitFileName(file.name);
-          const relPath = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
-          const sourcePath =
-            sourceLabelOverride ||
-            (relPath && relPath.includes('/')
-              ? relPath.slice(0, relPath.lastIndexOf('/'))
-              : 'Uploaded');
+      let firstChunk = true;
+      const CHUNK_SIZE = 6;
 
-          const newItem: ClientImageItem = {
-            id: `${file.name}-${file.size}-${crypto.randomUUID()}`,
-            file,
-            fileName: file.name,
-            baseName,
-            ext,
-            format: info.format,
-            sourcePath,
-            sizeBytes: file.size,
-            width: info.width,
-            height: info.height,
-            densityX: info.densityX,
-            densityY: info.densityY,
-            hasAlpha: info.hasAlpha,
-            checked: true,
-            status: 'pending',
-            previewUrl: info.previewUrl,
-          };
-          return newItem;
-        })
-      );
+      try {
+        for (let i = 0; i < validFiles.length; i += CHUNK_SIZE) {
+          const batch = validFiles.slice(i, i + CHUNK_SIZE);
+          const inspected = await Promise.all(
+            batch.map(async (file) => {
+              const info = await inspectImageFile(file);
+              const { baseName, ext } = splitFileName(file.name);
+              const relPath = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
+              const sourcePath =
+                sourceLabelOverride ||
+                (relPath && relPath.includes('/')
+                  ? relPath.slice(0, relPath.lastIndexOf('/'))
+                  : 'Uploaded');
 
-      setItems((prev) => {
-        const base = replace ? [] : prev;
-        const existingKeys = new Set(base.map((i) => `${i.sourcePath}/${i.fileName}:${i.sizeBytes}`));
-        const deduped = inspected.filter(
-          (item) => !existingKeys.has(`${item.sourcePath}/${item.fileName}:${item.sizeBytes}`)
-        );
-        const next = [...base, ...deduped];
-        if ((!selectedId || replace) && next.length > 0) {
-          setSelectedId(next[0].id);
+              const newItem: ClientImageItem = {
+                id: `${file.name}-${file.size}-${generateId()}`,
+                file,
+                fileName: file.name,
+                baseName,
+                ext,
+                format: info.format,
+                sourcePath,
+                sizeBytes: file.size,
+                width: info.width,
+                height: info.height,
+                densityX: info.densityX,
+                densityY: info.densityY,
+                hasAlpha: info.hasAlpha,
+                checked: true,
+                status: 'pending',
+                previewUrl: info.previewUrl,
+              };
+              return newItem;
+            })
+          );
+
+          const shouldReplace = replace && firstChunk;
+          firstChunk = false;
+
+          setItems((prev) => {
+            const base = shouldReplace ? [] : prev;
+            const existingKeys = new Set(
+              base.map((row) => `${row.sourcePath}/${row.fileName}:${row.sizeBytes}`)
+            );
+            const deduped = inspected.filter(
+              (item) => !existingKeys.has(`${item.sourcePath}/${item.fileName}:${item.sizeBytes}`)
+            );
+            const next = [...base, ...deduped];
+            if ((!selectedId || shouldReplace) && next.length > 0) {
+              setSelectedId(next[0].id);
+            }
+            return next;
+          });
+
+          setLoadingCount((c) => Math.max(0, c - batch.length));
         }
-        return next;
-      });
-
-      setLoadingCount((c) => Math.max(0, c - validFiles.length));
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Failed to load some images.';
+        setNotice(message);
+        setLoadingCount((c) => Math.max(0, c - validFiles.length));
+      }
     },
     [selectedId]
   );
@@ -507,7 +525,7 @@ export function App() {
           );
           setConversionLogs((logs) => [
             ...logs,
-            { id: crypto.randomUUID(), level: 'warn', message: `Skipped: ${outName} already exists.` },
+            { id: generateId(), level: 'warn', message: `Skipped: ${outName} already exists.` },
           ]);
           setProcessedCount(i + 1);
           continue;
@@ -527,7 +545,7 @@ export function App() {
             );
             setConversionLogs((logs) => [
               ...logs,
-              { id: crypto.randomUUID(), level: 'warn', message: `Skipped: ${outName}` },
+              { id: generateId(), level: 'warn', message: `Skipped: ${outName}` },
             ]);
             setProcessedCount(i + 1);
             continue;
@@ -612,7 +630,7 @@ export function App() {
         );
         setConversionLogs((logs) => [
           ...logs,
-          { id: crypto.randomUUID(), level: 'error', message: `${item.fileName}: ${message}` },
+          { id: generateId(), level: 'error', message: `${item.fileName}: ${message}` },
         ]);
       }
 
@@ -629,7 +647,7 @@ export function App() {
     setIsConverting(false);
     setConversionLogs((logs) => [
       ...logs,
-      { id: crypto.randomUUID(), level: 'warn', message: 'Conversion aborted by user.' },
+      { id: generateId(), level: 'warn', message: 'Conversion aborted by user.' },
     ]);
   };
 
